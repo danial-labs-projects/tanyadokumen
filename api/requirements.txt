@@ -1,0 +1,11 @@
+fastapi==0.163.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.34
+pypdf==7.1.1
+fonttools>=4.55
+httpx==0.28.1
+numpy==2.4.6
+fastembed==0.10.0
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
+pgvector==0.5.1
