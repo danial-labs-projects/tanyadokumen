@@ -150,3 +150,10 @@ def test_unknown_api_path_is_json_404(tmp_path):
     c = TestClient(app)
     assert c.get("/api/nope").status_code == 404
     assert c.get("/some/page").text.startswith("<!doctype html>")
+
+
+def test_bundled_sample_copies_exist_and_are_pdfs():
+    from app.ingest import SAMPLES, SAMPLES_DIR
+
+    for sample in SAMPLES:
+        assert (SAMPLES_DIR / sample.filename).read_bytes()[:5] == b"%PDF-"

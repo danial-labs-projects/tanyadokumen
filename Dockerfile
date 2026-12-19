@@ -18,6 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', cache_dir='/models')"
 ENV HF_HUB_OFFLINE=1
 COPY api/app ./app
+COPY api/samples ./samples
 COPY --from=web /web/dist ./web
 RUN useradd --system --uid 10001 app && chown -R app /models
 USER app

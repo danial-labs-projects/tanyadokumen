@@ -6,6 +6,7 @@ import hashlib
 import logging
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable
 
 import httpx
@@ -53,7 +54,10 @@ class Sample:
     sha256: str | None = None
 
 
-# Public Malaysian laws, downloaded from government sites on first start.
+# Public Malaysian laws. Copies ship in api/samples so the app does not depend on government
+# sites being reachable from the server; the URL is the source shown to users and the fallback.
+SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
+
 SAMPLES = [
     Sample(
         title="Employment Act 1955 (Act 265)",
@@ -70,18 +74,22 @@ SAMPLES = [
 
 def load_samples(store: Store, embedder: Embedder, samples: list[Sample] = SAMPLES,
                  fetch: Callable[[str], bytes] | None = None, max_pages: int = 400) -> list[Document]:
-    """Download and index each sample once. Safe to run on every start."""
+    """Index each sample once, from the bundled copy or its URL. Safe to run on every start."""
 
     def default_fetch(url: str) -> bytes:
         res = httpx.get(url, follow_redirects=True, timeout=120, headers={"User-Agent": "TanyaDokumen/1.0"})
         res.raise_for_status()
         return res.content
 
-    fetch = fetch or default_fetch
+    def bundled_or_fetch(sample: Sample) -> bytes:
+        local = SAMPLES_DIR / sample.filename
+        return local.read_bytes() if local.is_file() else default_fetch(sample.url)
+
+    get = (lambda s: fetch(s.url)) if fetch else bundled_or_fetch
     loaded = []
     for sample in samples:
         try:
-            data = fetch(sample.url)
+            data = get(sample)
             sha = hashlib.sha256(data).hexdigest()
             existing = store.find_sample(sha)
             if existing:

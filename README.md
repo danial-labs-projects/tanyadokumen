@@ -100,7 +100,7 @@ Without an AI key the app still runs. It shows the matching passages instead of 
 | `UPLOAD_TTL_HOURS` | `24` | When uploads are deleted |
 | `QUESTIONS_PER_IP_PER_DAY` / `UPLOADS_PER_IP_PER_DAY` | `30` / `5` | Per-visitor limits |
 | `QUESTIONS_PER_DAY` | `1000` | Limit for everyone together |
-| `SEED_SAMPLES` | `true` | Download and index the two sample laws on start |
+| `SEED_SAMPLES` | `true` | Index the two sample laws on start |
 | `EMBED_THREADS` | all cores | CPU threads for embedding |
 
 ## API
@@ -121,20 +121,21 @@ Interactive docs are at `/api/docs`.
 cd api && python -m pytest
 ```
 
-There are 65 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
+There are 66 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
 
 ## Layout
 
 ```
 api/app/     FastAPI app: pdf, embed, store, rag, llm, ingest, main
 api/tests/   pytest suite and a tiny PDF writer for fixtures
+api/samples/ copies of the two sample laws
 web/src/     React interface
 Dockerfile   web build + Python image with the model baked in
 ```
 
 ## Credits
 
-- Sample documents: the Employment Act 1955 (Act 265), updated text from the [Labour Department of Peninsular Malaysia](https://jtksm.mohr.gov.my), and the Personal Data Protection Act 2010 (Act 709) as published by a Malaysian government agency. Both are downloaded from the original sites when the app starts. Answers are not legal advice.
+- Sample documents: the Employment Act 1955 (Act 265), updated text from the [Labour Department of Peninsular Malaysia](https://jtksm.mohr.gov.my), and the Personal Data Protection Act 2010 (Act 709) as published by a Malaysian government agency. Copies are kept in `api/samples`, so the app does not depend on government sites being reachable from the server. Each source link in the app points to the original site. Answers are not legal advice.
 - Embedding model by [sentence-transformers](https://www.sbert.net), served with [fastembed](https://github.com/qdrant/fastembed).
 
 Built by [DANIAL LABS](https://daniallabs.com). MIT licence.
