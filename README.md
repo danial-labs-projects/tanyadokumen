@@ -6,7 +6,7 @@ Ask a PDF a question in Bahasa Malaysia or English. You get a short answer in yo
 
 **Live demo: [tanyadokumen.daniallabs.com](https://tanyadokumen.daniallabs.com)**
 
-![TanyaDokumen with the Employment Act 1955 and the Personal Data Protection Act 2010 loaded](docs/overview.jpg)
+![TanyaDokumen answering a Malay question about annual leave in Malay, citing page 63 of the Employment Act 1955](docs/overview.jpg)
 
 The demo comes with two Malaysian laws: the **Employment Act 1955** in English and the **Personal Data Protection Act 2010 (Akta 709)** in Malay. Ask *"Berapa hari cuti tahunan untuk pekerja?"* and the answer comes from the English act. You can also upload your own PDF. Only your browser session can see it, and it is deleted after 24 hours.
 
