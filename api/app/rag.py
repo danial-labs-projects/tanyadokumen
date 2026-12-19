@@ -47,6 +47,12 @@ MS: <query>"""
 
 LANGUAGE_NAMES = {"ms": "Bahasa Malaysia", "en": "English"}
 _CITE = re.compile(r"\[(\d{1,2})\]")
+# Other citation styles some models use: 【1†L1-L3】, [1†source], [1, 3], [1][2].
+_ALT_CITE = re.compile(r"[【\[]\s*(\d{1,2}(?:\s*,\s*\d{1,2})*)\s*(?:†[^】\]]*)?[】\]]")
+
+
+def normalise_citations(text: str) -> str:
+    return _ALT_CITE.sub(lambda m: "".join(f"[{n.strip()}]" for n in m.group(1).split(",")), text)
 
 
 @dataclass
@@ -139,6 +145,7 @@ def answer(question: str, docs: list[Document], store: Store, embedder: Embedder
     if text.strip().strip(".").upper() == NOT_FOUND or text.strip().startswith(NOT_FOUND):
         return Answer(False, MESSAGES["not_covered"][language], language, "llm", queries, sources)
 
+    text = normalise_citations(text)
     valid = {s.n for s in sources}
     cited = {int(n) for n in _CITE.findall(text) if int(n) in valid}
     text = _CITE.sub(lambda m: m.group(0) if int(m.group(1)) in valid else "", text).strip()

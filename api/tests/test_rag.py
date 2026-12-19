@@ -93,3 +93,11 @@ def test_context_includes_neighbouring_chunks_on_same_page():
     ctx = rag.with_context(store, hit)
     assert hit.text in ctx and len(ctx) > len(hit.text)
     assert "forty-five" not in ctx  # never pulls text from another page
+
+
+def test_normalise_citations_from_other_model_styles():
+    from app.rag import normalise_citations
+
+    assert normalise_citations("Yes【1†L1-L3】【4†L3-L5】.") == "Yes[1][4]."
+    assert normalise_citations("See [2, 3] and [5†source].") == "See [2][3] and [5]."
+    assert normalise_citations("Plain [1] stays.") == "Plain [1] stays."

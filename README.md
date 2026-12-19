@@ -121,7 +121,7 @@ Interactive docs are at `/api/docs`.
 cd api && python -m pytest
 ```
 
-There are 64 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
+There are 65 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
 
 ## Layout
 
