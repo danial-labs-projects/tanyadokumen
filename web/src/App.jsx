@@ -229,7 +229,7 @@ export default function App() {
         </ul>
 
         <footer className="foot">
-          <p>PDF → passages → multilingual embeddings in <b>pgvector</b> → Gemini answers only from the passages it is given.</p>
+          <p>PDF → passages → multilingual embeddings in <b>pgvector</b> → an LLM answers only from the passages it is given.</p>
           <p><a href={REPO_URL} target="_blank" rel="noreferrer">Source on GitHub</a> · Built by <a href="https://daniallabs.com" target="_blank" rel="noreferrer">DANIAL LABS</a></p>
         </footer>
       </aside>

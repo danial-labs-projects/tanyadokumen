@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from app.llm import GeminiClient, LLMError
+from app.llm import GeminiClient, LLMError, OpenAICompatClient
 
 
 def client(handler):
@@ -49,3 +49,46 @@ def test_network_error_is_busy():
     with pytest.raises(LLMError) as err:
         client(handler).generate("s", "p")
     assert err.value.busy
+
+
+def compat(handler):
+    return OpenAICompatClient("groq-key", "llama-test", http=httpx.Client(transport=httpx.MockTransport(handler)),
+                              base_url="https://api.groq.com/openai/v1")
+
+
+def test_openai_compat_sends_bearer_and_messages():
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        seen["auth"] = request.headers["authorization"]
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": " Eight days [1]. "}, "finish_reason": "stop"}]})
+
+    assert compat(handler).generate("be brief", "question") == "Eight days [1]."
+    assert seen["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert seen["auth"] == "Bearer groq-key"
+    assert seen["body"]["model"] == "llama-test"
+    assert seen["body"]["messages"] == [{"role": "system", "content": "be brief"}, {"role": "user", "content": "question"}]
+
+
+@pytest.mark.parametrize("status,busy", [(429, True), (503, True), (401, False), (500, False)])
+def test_openai_compat_http_errors(status, busy):
+    with pytest.raises(LLMError) as err:
+        compat(lambda r: httpx.Response(status, json={"error": {"message": "nope"}})).generate("s", "p")
+    assert err.value.busy is busy
+
+
+def test_openai_compat_empty_answer():
+    with pytest.raises(LLMError, match="length"):
+        compat(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": ""}, "finish_reason": "length"}]})).generate("s", "p")
+
+
+def test_groq_key_wins_over_gemini():
+    from app.config import Settings
+    from app.main import make_llm
+
+    assert make_llm(Settings()) is None
+    assert isinstance(make_llm(Settings(gemini_api_key="g")), GeminiClient)
+    llm = make_llm(Settings(gemini_api_key="g", groq_api_key="q"))
+    assert isinstance(llm, OpenAICompatClient) and llm.model == "llama-3.3-70b-versatile"

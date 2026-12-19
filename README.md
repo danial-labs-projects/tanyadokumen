@@ -17,18 +17,18 @@ flowchart LR
   PDF[PDF] --> Split[Split into ~480 character<br/>passages, page by page]
   Split --> Embed[Multilingual MiniLM<br/>on the server CPU]
   Embed --> PG[(PostgreSQL<br/>pgvector HNSW)]
-  Q[Question in BM or English] --> Expand[Gemini rewrites it<br/>in English and Malay]
+  Q[Question in BM or English] --> Expand[The LLM rewrites it<br/>in English and Malay]
   Expand --> Search[Vector search<br/>in the chosen documents]
   PG --> Search
   Search -->|best score below 0.45| No[Say the documents<br/>don't cover it]
-  Search -->|6 passages + neighbours| Answer[Gemini answers only<br/>from the passages, citing each source]
+  Search -->|6 passages + neighbours| Answer[The LLM answers only<br/>from the passages, citing each source]
   Answer --> Check[Drop citations that<br/>don't match a passage]
 ```
 
 1. **Ingest.** `pypdf` reads each page. The text is cleaned and split into overlapping passages that never cross a page, so every passage has exactly one page number to cite.
 2. **Embed.** [`paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) runs through ONNX Runtime (`fastembed`) on the server. Malay and English land in the same vector space, and search costs nothing per query.
 3. **Search.** The question and its English and Malay rewrites are embedded. PostgreSQL with pgvector finds the closest passages in the documents the user ticked.
-4. **Answer.** The top passages, each with its neighbouring text, go to Gemini with strict rules: use only these sources, cite `[n]` after each claim, reply in the question's language, or reply `NOT_FOUND`.
+4. **Answer.** The top passages, each with its neighbouring text, go to the LLM with strict rules: use only these sources, cite `[n]` after each claim, reply in the question's language, or reply `NOT_FOUND`.
 5. **Check.** Citations pointing to sources that don't exist are removed before the answer is shown. The sources panel shows every passage, its page and its match score.
 
 ## Things the documents taught me
@@ -36,7 +36,7 @@ flowchart LR
 | What I found | What I did |
 | --- | --- |
 | The multilingual model only reads about 128 tokens of each passage. Longer chunks were silently cut off. | Passages of about 480 characters. The model also gets the passage before and after on the same page, so it sees whole sentences. |
-| Cross-language search works for general wording, but misses specific terms. *"Cuti bersalin"* did not find the *"maternity leave"* section. | Gemini rewrites each question in both languages first. All three queries are searched and the best score per passage is kept. |
+| Cross-language search works for general wording, but misses specific terms. *"Cuti bersalin"* did not find the *"maternity leave"* section. | The LLM rewrites each question in both languages first. All three queries are searched and the best score per passage is kept. |
 | Unrelated questions score below 0.30. Real matches score 0.60 to 0.90. | Below 0.45 the app answers "not in these documents" and never calls the model. That is honest and costs nothing. |
 | The Akta 709 PDF contains the Malay text and the English translation in one file. | Fine for search, since both languages share one space. The page number still points to the right half. |
 | pgvector filters by document after the HNSW scan, so a filtered search could return fewer than 6 rows. | `hnsw.iterative_scan = relaxed_order` keeps scanning until it has enough rows from the chosen documents. |
@@ -61,7 +61,7 @@ All of these are environment variables (see below).
 | --- | --- |
 | API | Python 3.12, FastAPI, pypdf, httpx |
 | Search | PostgreSQL 17, pgvector (HNSW, cosine), fastembed (ONNX) |
-| Answers | Google Gemini via the REST API, behind a small client that is easy to swap or fake |
+| Answers | Llama 3.3 70B on Groq (OpenAI-compatible API) or Google Gemini, behind small REST clients that are easy to swap or fake |
 | Web | React 19, Vite |
 | Run | Docker multi-stage build, Docker Compose, Coolify on my own VPS |
 | Checks | pytest (unit, API and real pgvector tests), GitHub Actions |
@@ -71,7 +71,7 @@ All of these are environment variables (see below).
 With Docker:
 
 ```bash
-GEMINI_API_KEY=your-key docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+GROQ_API_KEY=your-key docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
 # open http://localhost:8000
 ```
 
@@ -81,17 +81,19 @@ Without Docker, using an in-memory store instead of PostgreSQL:
 cd api
 pip install -r requirements.txt -r requirements-dev.txt
 cd ../web && npm install && npm run build && cd ../api
-WEB_DIR=../web/dist GEMINI_API_KEY=your-key uvicorn app.main:build --factory --port 8000
+WEB_DIR=../web/dist GROQ_API_KEY=your-key uvicorn app.main:build --factory --port 8000
 ```
 
-Without `GEMINI_API_KEY` the app still runs. It shows the matching passages instead of an answer.
+Without an AI key the app still runs. It shows the matching passages instead of an answer.
 
 ### Settings
 
 | Variable | Default | |
 | --- | --- | --- |
 | `DATABASE_URL` | none (in-memory) | PostgreSQL with the `vector` extension available |
-| `GEMINI_API_KEY` | none | Turns on AI answers and query rewriting |
+| `GROQ_API_KEY` | none | Turns on AI answers and query rewriting through Groq (used first when set) |
+| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any Groq chat model |
+| `GEMINI_API_KEY` | none | Use Google Gemini instead, when no Groq key is set |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Any Gemini model that supports `generateContent` |
 | `MAX_UPLOAD_MB` / `MAX_PAGES` | `5` / `80` | Upload size limits |
 | `MAX_UPLOADS_PER_SESSION` | `3` | Documents one session can keep |
@@ -119,7 +121,7 @@ Interactive docs are at `/api/docs`.
 cd api && python -m pytest
 ```
 
-There are 55 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Gemini client (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
+There are 62 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
 
 ## Layout
 

@@ -20,7 +20,7 @@ from . import rag
 from .config import Settings, load_settings
 from .embed import Embedder
 from .ingest import load_samples, ingest
-from .llm import LLM, GeminiClient, LLMError
+from .llm import GROQ_URL, LLM, GeminiClient, LLMError, OpenAICompatClient
 from .pdf import PdfError
 from .store import Document, Store
 
@@ -194,6 +194,15 @@ def create_app(settings: Settings, store: Store, embedder: Embedder, llm: LLM | 
     return app
 
 
+def make_llm(settings: Settings) -> LLM | None:
+    """Groq when its key is set, else Gemini, else no AI (the app then shows passages only)."""
+    if settings.groq_api_key:
+        return OpenAICompatClient(settings.groq_api_key, settings.groq_model, base_url=GROQ_URL)
+    if settings.gemini_api_key:
+        return GeminiClient(settings.gemini_api_key, settings.gemini_model)
+    return None
+
+
 def build() -> FastAPI:
     """Entry point for uvicorn: `uvicorn app.main:build --factory`."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -204,6 +213,6 @@ def build() -> FastAPI:
     store = PgStore(settings.database_url) if settings.database_url else MemoryStore()
     threads = os.environ.get("EMBED_THREADS")
     embedder = FastEmbedder(cache_dir=settings.model_cache, threads=int(threads) if threads else None)
-    llm = GeminiClient(settings.gemini_api_key, settings.gemini_model) if settings.gemini_api_key else None
-    log.info("store=%s ai=%s", type(store).__name__, settings.gemini_model if llm else "off")
+    llm = make_llm(settings)
+    log.info("store=%s ai=%s", type(store).__name__, llm.model if llm else "off")
     return create_app(settings, store, embedder, llm)

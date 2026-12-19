@@ -9,6 +9,8 @@ services:
       - DATABASE_URL=postgresql://tanya:${SERVICE_PASSWORD_POSTGRES:-tanya-local}@db:5432/tanya
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.8-flash}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
       - EMBED_THREADS=2
     depends_on:
       db:

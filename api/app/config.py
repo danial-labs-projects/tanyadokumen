@@ -19,6 +19,8 @@ class Settings:
     database_url: str | None = None
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.8-flash"
+    groq_api_key: str | None = None
+    groq_model: str = "llama-3.3-70b-versatile"
     max_upload_mb: int = 5
     max_pages: int = 80
     max_uploads_per_session: int = 3
@@ -36,6 +38,8 @@ def load_settings() -> Settings:
         database_url=os.environ.get("DATABASE_URL") or None,
         gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
         gemini_model=os.environ.get("GEMINI_MODEL") or Settings.gemini_model,
+        groq_api_key=os.environ.get("GROQ_API_KEY") or None,
+        groq_model=os.environ.get("GROQ_MODEL") or Settings.groq_model,
         max_upload_mb=_int("MAX_UPLOAD_MB", Settings.max_upload_mb),
         max_pages=_int("MAX_PAGES", Settings.max_pages),
         max_uploads_per_session=_int("MAX_UPLOADS_PER_SESSION", Settings.max_uploads_per_session),
