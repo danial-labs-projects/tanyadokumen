@@ -90,5 +90,31 @@ def test_groq_key_wins_over_gemini():
 
     assert make_llm(Settings()) is None
     assert isinstance(make_llm(Settings(gemini_api_key="g")), GeminiClient)
-    llm = make_llm(Settings(gemini_api_key="g", groq_api_key="q"))
-    assert isinstance(llm, OpenAICompatClient) and llm.model == "llama-3.3-70b-versatile"
+    llm = make_llm(Settings(gemini_api_key="g", groq_api_key="q"))  # model listing fails offline: kept as set
+    assert isinstance(llm, OpenAICompatClient) and llm.model == "openai/gpt-oss-120b"
+
+
+def models_handler(ids, reply="ok"):
+    seen = {}
+
+    def handler(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [{"id": i} for i in ids]})
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": reply}, "finish_reason": "stop"}]})
+    return handler, seen
+
+
+def test_choose_model_keeps_available_and_falls_back():
+    handler, _ = models_handler(["llama-3.1-8b-instant", "openai/gpt-oss-20b"])
+    llm = compat(handler)
+    assert llm.choose_model() == "openai/gpt-oss-20b"
+    handler, _ = models_handler(["llama-test"])
+    assert compat(handler).choose_model() == "llama-test"
+
+
+def test_reasoning_model_gets_low_effort_and_think_tags_are_removed():
+    handler, seen = models_handler([], reply="<think>hmm</think> Eight days [1].")
+    llm = OpenAICompatClient("k", "openai/gpt-oss-120b", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert llm.generate("s", "p", max_tokens=100) == "Eight days [1]."
+    assert seen["body"]["reasoning_effort"] == "low" and seen["body"]["max_tokens"] == 2148

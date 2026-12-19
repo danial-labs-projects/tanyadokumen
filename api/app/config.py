@@ -20,7 +20,7 @@ class Settings:
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.8-flash"
     groq_api_key: str | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     max_upload_mb: int = 5
     max_pages: int = 80
     max_uploads_per_session: int = 3

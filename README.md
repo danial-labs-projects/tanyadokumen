@@ -61,7 +61,7 @@ All of these are environment variables (see below).
 | --- | --- |
 | API | Python 3.12, FastAPI, pypdf, httpx |
 | Search | PostgreSQL 17, pgvector (HNSW, cosine), fastembed (ONNX) |
-| Answers | Llama 3.3 70B on Groq (OpenAI-compatible API) or Google Gemini, behind small REST clients that are easy to swap or fake |
+| Answers | GPT-OSS 120B on Groq (OpenAI-compatible API) or Google Gemini, behind small REST clients that are easy to swap or fake |
 | Web | React 19, Vite |
 | Run | Docker multi-stage build, Docker Compose, Coolify on my own VPS |
 | Checks | pytest (unit, API and real pgvector tests), GitHub Actions |
@@ -92,7 +92,7 @@ Without an AI key the app still runs. It shows the matching passages instead of 
 | --- | --- | --- |
 | `DATABASE_URL` | none (in-memory) | PostgreSQL with the `vector` extension available |
 | `GROQ_API_KEY` | none | Turns on AI answers and query rewriting through Groq (used first when set) |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Any Groq chat model |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Any Groq chat model. If the key cannot use it, the app picks the best model it can at startup and logs the choice |
 | `GEMINI_API_KEY` | none | Use Google Gemini instead, when no Groq key is set |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Any Gemini model that supports `generateContent` |
 | `MAX_UPLOAD_MB` / `MAX_PAGES` | `5` / `80` | Upload size limits |
@@ -121,7 +121,7 @@ Interactive docs are at `/api/docs`.
 cd api && python -m pytest
 ```
 
-There are 62 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
+There are 64 tests covering PDF reading and chunking, the store, retrieval and citation checks, the Groq and Gemini clients (against a mocked HTTP transport), and the HTTP API with its privacy rules and limits. The 8 store tests run twice: against the in-memory store, and against real PostgreSQL with pgvector when `TEST_DATABASE_URL` is set, as it is in CI.
 
 ## Layout
 

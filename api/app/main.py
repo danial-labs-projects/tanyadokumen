@@ -197,7 +197,12 @@ def create_app(settings: Settings, store: Store, embedder: Embedder, llm: LLM | 
 def make_llm(settings: Settings) -> LLM | None:
     """Groq when its key is set, else Gemini, else no AI (the app then shows passages only)."""
     if settings.groq_api_key:
-        return OpenAICompatClient(settings.groq_api_key, settings.groq_model, base_url=GROQ_URL)
+        client = OpenAICompatClient(settings.groq_api_key, settings.groq_model, base_url=GROQ_URL)
+        try:
+            client.choose_model()
+        except Exception as exc:  # the app still starts; a bad key shows up on the first question
+            log.warning("could not list AI models: %s", exc)
+        return client
     if settings.gemini_api_key:
         return GeminiClient(settings.gemini_api_key, settings.gemini_model)
     return None

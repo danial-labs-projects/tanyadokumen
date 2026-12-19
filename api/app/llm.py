@@ -4,6 +4,7 @@ One dependency (httpx), easy to fake in tests."""
 from __future__ import annotations
 
 import logging
+import re
 from typing import Protocol
 
 import httpx
@@ -12,6 +13,8 @@ log = logging.getLogger("tanyadokumen")
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 GROQ_URL = "https://api.groq.com/openai/v1"
+# Best first. Used when the configured model is not available to the account.
+GROQ_FALLBACKS = ("openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "llama-3.1-8b-instant")
 
 
 class LLMError(RuntimeError):
@@ -90,6 +93,10 @@ class OpenAICompatClient:
             "temperature": 0.2,
             "max_tokens": max_tokens,
         }
+        if self._reasoning:
+            # Reasoning models spend tokens thinking before they answer: keep it short, leave room.
+            body["reasoning_effort"] = "low"
+            body["max_tokens"] = max_tokens + 2048
         try:
             res = self._http.post(f"{self._base}/chat/completions", json=body,
                                   headers={"Authorization": f"Bearer {self._key}"})
@@ -104,7 +111,8 @@ class OpenAICompatClient:
         choices = res.json().get("choices") or []
         if not choices:
             raise LLMError("The AI service returned no answer.")
-        text = ((choices[0].get("message") or {}).get("content") or "").strip()
+        text = ((choices[0].get("message") or {}).get("content") or "")
+        text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
         if not text:
             reason = choices[0].get("finish_reason", "unknown")
             raise LLMError(f"The AI service returned an empty answer ({reason}).")
@@ -114,6 +122,21 @@ class OpenAICompatClient:
         res = self._http.get(f"{self._base}/models", headers={"Authorization": f"Bearer {self._key}"})
         res.raise_for_status()
         return [m["id"] for m in res.json().get("data", [])]
+
+    @property
+    def _reasoning(self) -> bool:
+        return self.model.startswith("openai/gpt-oss")
+
+    def choose_model(self, fallbacks: tuple[str, ...] = GROQ_FALLBACKS) -> str:
+        """Keep the configured model if the account can use it, else switch to the best one it can."""
+        available = set(self.list_models())
+        if self.model not in available:
+            pick = next((m for m in fallbacks if m in available), None)
+            log.warning("model %s is not available to this key; using %s. Available: %s",
+                        self.model, pick or "it anyway", ", ".join(sorted(available)) or "none")
+            if pick:
+                self.model = pick
+        return self.model
 
 
 def _error_reason(res: httpx.Response) -> str:
