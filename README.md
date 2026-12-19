@@ -4,7 +4,7 @@
 
 Ask a PDF a question in Bahasa Malaysia or English. You get a short answer in your language, and every claim points to the page it came from. If the document doesn't cover the question, it says so instead of guessing.
 
-**Live demo: [tanya.daniallabs.com](https://tanya.daniallabs.com)**
+**Live demo: [tanyadokumen.daniallabs.com](https://tanyadokumen.daniallabs.com)**
 
 ![TanyaDokumen with the Employment Act 1955 and the Personal Data Protection Act 2010 loaded](docs/overview.jpg)
 
